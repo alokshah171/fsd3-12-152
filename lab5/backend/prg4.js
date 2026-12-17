@@ -4,7 +4,19 @@ import { products } from "./data.js";
 const app = express();
 
 app.get("/api/products", (req, res) => {
-  const sortedProducts = products.map(
+  const { search } = req.query;
+
+  if (search !== undefined && typeof search !== "string") {
+    return res.status(400).json({ message: "Search must be a string" });
+  }
+
+  const normalizedSearch =
+    typeof search === "string" ? search.trim().toLowerCase() : "";
+  const filteredProducts = products.filter(
+    ({ name }) =>
+      !normalizedSearch || name.toLowerCase().includes(normalizedSearch),
+  );
+  const sortedProducts = filteredProducts.map(
     ({ description, reviews, ...product }) => product,
   );
   res.status(200).json({ count: sortedProducts.length, data: sortedProducts });
