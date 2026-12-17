@@ -3,18 +3,51 @@ import { products } from "./data.js";
 
 const app = express();
 
+const parsePrice = (value) => {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (typeof value !== "string" || value.trim() === "") {
+    return null;
+  }
+
+  const price = Number(value);
+  return Number.isFinite(price) && price >= 0 ? price : null;
+};
+
 app.get("/api/products", (req, res) => {
   const { search } = req.query;
+  const minimumPrice = parsePrice(req.query.minPrice);
+  const maximumPrice = parsePrice(req.query.maxPrice);
 
   if (search !== undefined && typeof search !== "string") {
     return res.status(400).json({ message: "Search must be a string" });
   }
 
+  if (minimumPrice === null || maximumPrice === null) {
+    return res
+      .status(400)
+      .json({ message: "Price filters must be non-negative numbers" });
+  }
+
+  if (
+    minimumPrice !== undefined &&
+    maximumPrice !== undefined &&
+    minimumPrice > maximumPrice
+  ) {
+    return res
+      .status(400)
+      .json({ message: "Minimum price cannot exceed maximum price" });
+  }
+
   const normalizedSearch =
     typeof search === "string" ? search.trim().toLowerCase() : "";
   const filteredProducts = products.filter(
-    ({ name }) =>
-      !normalizedSearch || name.toLowerCase().includes(normalizedSearch),
+    ({ name, price }) =>
+      (!normalizedSearch || name.toLowerCase().includes(normalizedSearch)) &&
+      (minimumPrice === undefined || price >= minimumPrice) &&
+      (maximumPrice === undefined || price <= maximumPrice),
   );
   const sortedProducts = filteredProducts.map(
     ({ description, reviews, ...product }) => product,
